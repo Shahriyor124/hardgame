@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qiyin 2D O'yin</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0f0f13;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.15);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        canvas {
+            display: block;
+            background: linear-gradient(135deg, #151520 0%, #08080b 100%);
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .score {
+            font-size: 28px;
+            font-weight: 800;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.8);
+            margin-bottom: 5px;
+            letter-spacing: 1px;
+        }
+
+        #game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            display: none;
+            backdrop-filter: blur(5px);
+        }
+
+        h1 {
+            color: #ff3366;
+            font-size: 52px;
+            text-shadow: 0 0 20px rgba(255, 51, 102, 0.8);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        p {
+            font-size: 22px;
+            margin-bottom: 40px;
+            color: #ddd;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(45deg, #ff3366, #ff1a53);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 0 20px rgba(255, 51, 102, 0.6);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            transform: scale(1.08) translateY(-2px);
+            box-shadow: 0 10px 30px rgba(255, 51, 102, 0.9);
+        }
+
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 15;
+            backdrop-filter: blur(3px);
+        }
+
+        #start-screen h2 {
+            font-size: 40px;
+            color: #00ffff;
+            text-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+            margin-bottom: 20px;
+        }
+
+        #start-screen p {
+            font-size: 18px;
+            max-width: 80%;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            margin-bottom: 40px;
+        }
+
+        .key {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui">
+            <div class="score">Vaqt: <span id="time">0.0</span>s</div>
+            <div class="score" style="font-size: 18px; color: #aaa; text-shadow: none;">Eng yaxshi: <span id="best-time">0.0</span>s</div>
+        </div>
+        
+        <canvas id="gameCanvas" width="900" height="600"></canvas>
+        
+        <div id="start-screen">
+            <h2>Qiyin O'yin</h2>
+            <p>Ko'k kvadratni klaviatura, sichqoncha yoki barmoq orqali (telefon sensori) boshqaring. Qizil va siyohrang dushmanlardan qoching! O'yin tez qiyinlashadi.</p>
+            <div class="controls">
+                <div class="key">W</div>
+                <div class="key">A</div>
+                <div class="key">S</div>
+                <div class="key">D</div>
+            </div>
+            <button id="start-btn" style="background: linear-gradient(45deg, #00ffff, #00ccff); box-shadow: 0 0 20px rgba(0, 255, 255, 0.6);">Boshlash</button>
+        </div>
+
+        <div id="game-over">
+            <h1>O'YIN TUGADI</h1>
+            <p>Siz <span id="final-time" style="color: #00ffff; font-weight: bold; font-size: 28px;">0.0</span> soniya chidadingiz!</p>
+            <button id="restart-btn">Qayta boshlash</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const timeEl = document.getElementById('time');
+        const bestTimeEl = document.getElementById('best-time');
+        const gameOverScreen = document.getElementById('game-over');
+        const startScreen = document.getElementById('start-screen');
+        const finalTimeEl = document.getElementById('final-time');
+        const restartBtn = document.getElementById('restart-btn');
+        const startBtn = document.getElementById('start-btn');
+
+        let isGameOver = false;
+        let startTime = 0;
+        let currentTime = 0;
+        let bestTime = localStorage.getItem('impossible_dodge_best') || 0;
+        bestTimeEl.innerText = Number(bestTime).toFixed(1);
+
+        const keys = {
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            w: false, a: false, s: false, d: false
+        };
+
+        // Mouse support
+        let mouseX = canvas.width / 2;
+        let mouseY = canvas.height / 2;
+        let useMouse = false;
+
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) {
+                keys[e.key] = true;
+                useMouse = false;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+            useMouse = true;
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.touches[0].clientX - rect.left;
+            mouseY = e.touches[0].clientY - rect.top;
+            useMouse = true;
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.touches[0].clientX - rect.left;
+            mouseY = e.touches[0].clientY - rect.top;
+            useMouse = true;
+        }, { passive: false });
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 4 + 1;
+                this.speedX = (Math.random() - 0.5) * 8;
+                this.speedY = (Math.random() - 0.5) * 8;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.05 + 0.02;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.life -= this.decay;
+            }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        class Player {
+            constructor() {
+                this.size = 18;
+                this.x = canvas.width / 2 - this.size / 2;
+                this.y = canvas.height / 2 - this.size / 2;
+                this.speed = 6.5;
+                this.color = '#00ffff';
+                this.trail = [];
+            }
+
+            update() {
+                this.trail.push({x: this.x, y: this.y});
+                if(this.trail.length > 10) this.trail.shift();
+
+                if (useMouse) {
+                    // Smooth move towards mouse
+                    const dx = mouseX - (this.x + this.size/2);
+                    const dy = mouseY - (this.y + this.size/2);
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist > 2) {
+                        this.x += dx * 0.2;
+                        this.y += dy * 0.2;
+                    }
+                } else {
+                    if ((keys.ArrowUp || keys.w) && this.y > 0) this.y -= this.speed;
+                    if ((keys.ArrowDown || keys.s) && this.y < canvas.height - this.size) this.y += this.speed;
+                    if ((keys.ArrowLeft || keys.a) && this.x > 0) this.x -= this.speed;
+                    if ((keys.ArrowRight || keys.d) && this.x < canvas.width - this.size) this.x += this.speed;
+                }
+
+                // Keep in bounds
+                this.x = Math.max(0, Math.min(canvas.width - this.size, this.x));
+                this.y = Math.max(0, Math.min(canvas.height - this.size, this.y));
+            }
+
+            draw() {
+                // Draw trail
+                for(let i=0; i<this.trail.length; i++) {
+                    ctx.globalAlpha = i / this.trail.length * 0.4;
+                    ctx.fillStyle = this.color;
+                    const size = this.size * (i / this.trail.length);
+                    const offset = (this.size - size) / 2;
+                    ctx.fillRect(this.trail[i].x + offset, this.trail[i].y + offset, size, size);
+                }
+                ctx.globalAlpha = 1.0;
+
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                
+                // Inner core
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x + 2, this.y + 2, this.size - 4, this.size - 4);
+                
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        class Enemy {
+            constructor(type, difficulty) {
+                this.type = type; // 0: Fast linear, 1: Homing, 2: Giant slow
+                this.difficulty = difficulty;
+                
+                if (this.type === 2) {
+                    this.size = Math.random() * 40 + 30; // 30-70
+                    this.color = '#ffaa00';
+                } else {
+                    this.size = this.type === 0 ? Math.random() * 15 + 10 : 22;
+                    this.color = this.type === 1 ? '#cc33ff' : '#ff3366';
+                }
+                
+                // Spawn edge: 0 top, 1 right, 2 bottom, 3 left
+                const edge = Math.floor(Math.random() * 4);
+                
+                let baseSpeed = this.type === 2 ? 1.5 : (Math.random() * 4 + 3);
+                let currentSpeed = baseSpeed * difficulty;
+
+                if (edge === 0) {
+                    this.x = Math.random() * canvas.width;
+                    this.y = -this.size - 10;
+                    this.vx = (Math.random() - 0.5) * 6;
+                    this.vy = currentSpeed;
+                } else if (edge === 1) {
+                    this.x = canvas.width + this.size + 10;
+                    this.y = Math.random() * canvas.height;
+                    this.vx = -currentSpeed;
+                    this.vy = (Math.random() - 0.5) * 6;
+                } else if (edge === 2) {
+                    this.x = Math.random() * canvas.width;
+                    this.y = canvas.height + this.size + 10;
+                    this.vx = (Math.random() - 0.5) * 6;
+                    this.vy = -currentSpeed;
+                } else {
+                    this.x = -this.size - 10;
+                    this.y = Math.random() * canvas.height;
+                    this.vx = currentSpeed;
+                    this.vy = (Math.random() - 0.5) * 6;
+                }
+
+                if (this.type === 1) {
+                    this.speed = 3.2 * difficulty; // Homing speed
+                }
+                
+                this.rotation = 0;
+                this.rotSpeed = (Math.random() - 0.5) * 0.2;
+            }
+
+            update(player) {
+                if (this.type === 1) {
+                    // Homing behavior
+                    const dx = player.x - this.x;
+                    const dy = player.y - this.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist > 0) {
+                        this.vx = (dx / dist) * this.speed;
+                        this.vy = (dy / dist) * this.speed;
+                    }
+                }
+
+                this.x += this.vx;
+                this.y += this.vy;
+                this.rotation += this.rotSpeed;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x + this.size/2, this.y + this.size/2);
+                ctx.rotate(this.rotation);
+                
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                
+                if (this.type === 1) {
+                    // Draw diamond for homing
+                    ctx.beginPath();
+                    ctx.moveTo(0, -this.size/2);
+                    ctx.lineTo(this.size/2, 0);
+                    ctx.lineTo(0, this.size/2);
+                    ctx.lineTo(-this.size/2, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (this.type === 2) {
+                    // Octagon for slow giants
+                    ctx.beginPath();
+                    for(let i=0; i<8; i++) {
+                        ctx.lineTo(Math.cos(i * Math.PI/4) * this.size/2, Math.sin(i * Math.PI/4) * this.size/2);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#000';
+                    ctx.fillRect(-this.size/4, -this.size/4, this.size/2, this.size/2);
+                } else {
+                    // Square
+                    ctx.fillRect(-this.size/2, -this.size/2, this.size, this.size);
+                }
+                
+                ctx.restore();
+            }
+
+            isOffScreen() {
+                return (
+                    this.x < -150 || 
+                    this.x > canvas.width + 150 || 
+                    this.y < -150 || 
+                    this.y > canvas.height + 150
+                );
+            }
+        }
+
+        let player;
+        let enemies = [];
+        let particles = [];
+        let spawnRate = 400; // Base spawn rate (ms)
+        let lastSpawn = 0;
+        let animationId;
+        let difficultyMultiplier = 1.0;
+        let shakeTime = 0;
+
+        function checkCollision(player, enemy) {
+            // Circle collision approximation for fairer gameplay
+            const pX = player.x + player.size/2;
+            const pY = player.y + player.size/2;
+            const pR = player.size/2 - 2; // Hitbox slightly smaller
+
+            const eX = enemy.x + enemy.size/2;
+            const eY = enemy.y + enemy.size/2;
+            const eR = enemy.size/2 - 1;
+
+            const dx = pX - eX;
+            const dy = pY - eY;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            
+            return dist < (pR + eR);
+        }
+
+        function createExplosion(x, y, color) {
+            for(let i=0; i<30; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        function spawnEnemy(timestamp) {
+            // Dynamic spawn rate based on difficulty
+            const currentSpawnRate = Math.max(80, spawnRate / difficultyMultiplier);
+            
+            if (timestamp - lastSpawn > currentSpawnRate) {
+                // Determine type based on difficulty
+                let type = 0;
+                const rand = Math.random();
+                
+                if (difficultyMultiplier > 1.2 && rand < 0.15) {
+                    type = 1; // Homing
+                } else if (difficultyMultiplier > 1.4 && rand < 0.25) {
+                    type = 2; // Giant
+                }
+                
+                enemies.push(new Enemy(type, difficultyMultiplier));
+                lastSpawn = timestamp;
+            }
+        }
+
+        function drawGrid() {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+            ctx.lineWidth = 1;
+            const scrollOffset = (Date.now() / 50) % 40;
+            
+            for(let i = -40; i < canvas.width; i += 40) {
+                ctx.beginPath();
+                ctx.moveTo(i + scrollOffset, 0);
+                ctx.lineTo(i + scrollOffset, canvas.height);
+                ctx.stroke();
+            }
+            for(let i = -40; i < canvas.height; i += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, i + scrollOffset);
+                ctx.lineTo(canvas.width, i + scrollOffset);
+                ctx.stroke();
+            }
+        }
+
+        function update() {
+            if (isGameOver) {
+                // Continue updating particles even after game over for cool effect
+                ctx.fillStyle = 'rgba(8, 8, 11, 0.2)'; // trailing effect
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    particles[i].update();
+                    particles[i].draw();
+                    if (particles[i].life <= 0) particles.splice(i, 1);
+                }
+                
+                if (particles.length > 0) {
+                    animationId = requestAnimationFrame(update);
+                }
+                return;
+            }
+
+            const now = Date.now();
+            currentTime = (now - startTime) / 1000;
+            timeEl.innerText = currentTime.toFixed(1);
+
+            // Increase difficulty rapidly
+            difficultyMultiplier = 1.0 + (currentTime / 15);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Screen shake
+            if (shakeTime > 0) {
+                ctx.save();
+                const dx = (Math.random() - 0.5) * 10;
+                const dy = (Math.random() - 0.5) * 10;
+                ctx.translate(dx, dy);
+                shakeTime--;
+            }
+
+            drawGrid();
+
+            player.update();
+            player.draw();
+
+            spawnEnemy(now);
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                enemy.update(player);
+                enemy.draw();
+
+                if (enemy.isOffScreen()) {
+                    enemies.splice(i, 1);
+                    continue;
+                }
+
+                if (checkCollision(player, enemy)) {
+                    createExplosion(player.x + player.size/2, player.y + player.size/2, player.color);
+                    createExplosion(enemy.x + enemy.size/2, enemy.y + enemy.size/2, enemy.color);
+                    shakeTime = 20;
+                    endGame();
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+
+            if (shakeTime > 0) ctx.restore();
+
+            animationId = requestAnimationFrame(update);
+        }
+
+        function endGame() {
+            isGameOver = true;
+            
+            if (currentTime > bestTime) {
+                bestTime = currentTime;
+                localStorage.setItem('impossible_dodge_best', bestTime);
+                bestTimeEl.innerText = bestTime.toFixed(1);
+            }
+
+            finalTimeEl.innerText = currentTime.toFixed(1);
+            
+            setTimeout(() => {
+                gameOverScreen.style.display = 'flex';
+            }, 800); // Show game over screen after explosion
+        }
+
+        function initGame() {
+            player = new Player();
+            enemies = [];
+            particles = [];
+            isGameOver = false;
+            startTime = Date.now();
+            difficultyMultiplier = 1.0;
+            lastSpawn = startTime;
+            shakeTime = 0;
+            
+            gameOverScreen.style.display = 'none';
+            startScreen.style.display = 'none';
+            
+            if (animationId) cancelAnimationFrame(animationId);
+            update();
+        }
+
+        restartBtn.addEventListener('click', initGame);
+        startBtn.addEventListener('click', initGame);
+
+    </script>
+</body>
+</html>
